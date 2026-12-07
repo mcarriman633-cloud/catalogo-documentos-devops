@@ -1,0 +1,37 @@
+services:
+  # Nginx sirve la página web.
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${APP_PORT:-8080}:80"
+    networks: [ catalogo ]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  # Flask entrega los datos del catálogo.
+  api:
+    build: ./api
+    expose: [ "5000" ]
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+    networks: [ catalogo ]
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+# Red compartida para la comunicación entre Nginx y Flask.
+networks:
+  catalogo:
+    driver: bridge
+
+# Los datos están definidos en la API, por lo que no se necesitan volúmenes.

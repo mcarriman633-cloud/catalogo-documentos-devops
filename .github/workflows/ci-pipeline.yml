@@ -1,0 +1,35 @@
+name: CI Pipeline
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Validar configuración de Compose
+        run: docker compose config
+      - name: Construir imágenes Docker
+        run: docker compose build
+      - name: Ejecutar pruebas unitarias
+        run: docker compose run --rm --no-deps api python -m pytest -v
+      - name: Ejecutar pruebas de integración
+        run: |
+          docker compose up -d --wait
+          curl --fail --show-error http://localhost:8080/health
+          curl --fail --show-error http://localhost:8080/api/documentos | python -c 'import json,sys; d=json.load(sys.stdin); assert d and all("categoria" in x for x in d); print(d)'
+      - name: Revisar logs
+        if: always()
+        run: docker compose logs
+      - name: Eliminar contenedores de prueba
+        if: always()
+        run: docker compose down
+  deploy-simulado:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simular despliegue local
+        run: echo 'En entorno local se ejecutaria docker compose up -d --build. No se publica externamente.'
